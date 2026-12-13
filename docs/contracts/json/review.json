@@ -1,0 +1,502 @@
+{
+  "ReviewCard": {
+    "$defs": {
+      "StructureHypothesis": {
+        "description": "可证伪的市场结构判断。\n\nguess 格式硬性约束：``若{可观察条件}则{结构类型}延续，否则{备选结构}``。\nverify_points 是三段结构化验证点（竞价/开盘30/盘中），每点含 metric 白名单；\nfalsify_conditions 是可证伪条件。",
+        "properties": {
+          "guess": {
+            "description": "若{可观察条件}则{结构}延续，否则{备选结构}",
+            "maxLength": 300,
+            "title": "Guess",
+            "type": "string"
+          },
+          "date": {
+            "default": "",
+            "description": "判断日期 YYYY-MM-DD",
+            "title": "Date",
+            "type": "string"
+          },
+          "structure_confidence": {
+            "default": 0.0,
+            "description": "结构置信度（经 Area 3 校准器，样本不足时=原始值）",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Structure Confidence",
+            "type": "number"
+          },
+          "raw_structure_confidence": {
+            "default": 0.0,
+            "description": "结构置信度原始值（校准前）",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Raw Structure Confidence",
+            "type": "number"
+          },
+          "confidence_label": {
+            "default": "MEDIUM",
+            "description": "HIGH/MEDIUM/LOW",
+            "title": "Confidence Label",
+            "type": "string"
+          },
+          "confidence_detail": {
+            "default": "",
+            "description": "自然语言置信度详情",
+            "title": "Confidence Detail",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "description": "证据：涨停/炸板/涨跌家数/集中度",
+            "title": "Evidence",
+            "type": "object"
+          },
+          "size_bias": {
+            "additionalProperties": true,
+            "description": "大小盘偏向",
+            "title": "Size Bias",
+            "type": "object"
+          },
+          "sector_flow": {
+            "additionalProperties": true,
+            "description": "板块资金流向（outflow/inflow/switch）",
+            "title": "Sector Flow",
+            "type": "object"
+          },
+          "structure_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trend_continuation",
+                  "grouping",
+                  "euphoria",
+                  "reversal",
+                  "speculation",
+                  "chaos",
+                  "range_bound",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Structure Type"
+          },
+          "fallback_structure": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trend_continuation",
+                  "grouping",
+                  "euphoria",
+                  "reversal",
+                  "speculation",
+                  "chaos",
+                  "range_bound",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Fallback Structure"
+          },
+          "verify_points": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/$defs/VerifyPoint"
+              },
+              "type": "array"
+            },
+            "description": "三段验证点：竞价/开盘30/盘中",
+            "title": "Verify Points",
+            "type": "object"
+          },
+          "falsify_conditions": {
+            "description": "可证伪条件（≥2条）",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 2,
+            "title": "Falsify Conditions",
+            "type": "array"
+          },
+          "input_id": {
+            "description": "假设卡唯一标识，供 ScenarioPlan 引用",
+            "title": "Input Id",
+            "type": "string"
+          },
+          "reasoning_chain": {
+            "description": "LLM 推理链摘要（每步引用输入字段名），供证据抽屉展示",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Reasoning Chain",
+            "type": "array"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guess",
+          "structure_type",
+          "fallback_structure",
+          "falsify_conditions"
+        ],
+        "title": "StructureHypothesis",
+        "type": "object"
+      },
+      "VerifyPoint": {
+        "description": "结构化验证点（plan 附录 B / C5）。\n\n验证 Agent 遍历 ``hypothesis.verify_points.{stage}``，每点按 ``metric``\n从对应阶段数据取值，用 ``comparator`` + ``threshold_ref`` 判定命中 / 未命中。\n``metric`` 必须在 :data:`VERIFICATION_METRICS` 白名单内。",
+        "properties": {
+          "stage": {
+            "enum": [
+              "auction",
+              "open30",
+              "intraday"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "text": {
+            "description": "展示文案（如“龙头高开≥2%且有量”）",
+            "title": "Text",
+            "type": "string"
+          },
+          "metric": {
+            "description": "白名单指标名（见 VERIFICATION_METRICS）",
+            "title": "Metric",
+            "type": "string"
+          },
+          "comparator": {
+            "default": "ge",
+            "enum": [
+              "ge",
+              "le",
+              "eq",
+              "bool"
+            ],
+            "title": "Comparator",
+            "type": "string"
+          },
+          "threshold_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "threshold_config 键名；None=纯 bool/文本",
+            "title": "Threshold Ref"
+          },
+          "optional": {
+            "default": false,
+            "description": "可选点：缺失不记 pending（仅影响降级口径）",
+            "title": "Optional",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stage",
+          "text",
+          "metric"
+        ],
+        "title": "VerifyPoint",
+        "type": "object"
+      }
+    },
+    "description": "复盘结论卡：结构判断 + 三档预案 + 持仓关联。\n\n由 ReviewAgent 生成，经规则引擎 R_STRUCT/R_SECTOR/R_TIMING 交叉校验后落库。",
+    "properties": {
+      "date": {
+        "default": "",
+        "description": "复盘日期 YYYY-MM-DD",
+        "title": "Date",
+        "type": "string"
+      },
+      "market": {
+        "additionalProperties": true,
+        "description": "大盘快照（指数/量能/涨跌家数/炸板率）",
+        "title": "Market",
+        "type": "object"
+      },
+      "main_sectors": {
+        "description": "主线板块（含 leader/vanguard/中军）",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Main Sectors",
+        "type": "array"
+      },
+      "flow_divergence": {
+        "description": "资金背离标注（仅交叉验证）",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Flow Divergence",
+        "type": "array"
+      },
+      "self_review": {
+        "additionalProperties": true,
+        "description": "自我复核（预案执行/冲动单/盈亏流程）",
+        "title": "Self Review",
+        "type": "object"
+      },
+      "structure_hypothesis": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/StructureHypothesis"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "holdings": {
+        "description": "持仓 {code, role, logic}，用于预案关联",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Holdings",
+        "type": "array"
+      },
+      "timestamp": {
+        "format": "date-time",
+        "title": "Timestamp",
+        "type": "string"
+      }
+    },
+    "title": "ReviewCard",
+    "type": "object"
+  },
+  "StructureHypothesis": {
+    "$defs": {
+      "VerifyPoint": {
+        "description": "结构化验证点（plan 附录 B / C5）。\n\n验证 Agent 遍历 ``hypothesis.verify_points.{stage}``，每点按 ``metric``\n从对应阶段数据取值，用 ``comparator`` + ``threshold_ref`` 判定命中 / 未命中。\n``metric`` 必须在 :data:`VERIFICATION_METRICS` 白名单内。",
+        "properties": {
+          "stage": {
+            "enum": [
+              "auction",
+              "open30",
+              "intraday"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "text": {
+            "description": "展示文案（如“龙头高开≥2%且有量”）",
+            "title": "Text",
+            "type": "string"
+          },
+          "metric": {
+            "description": "白名单指标名（见 VERIFICATION_METRICS）",
+            "title": "Metric",
+            "type": "string"
+          },
+          "comparator": {
+            "default": "ge",
+            "enum": [
+              "ge",
+              "le",
+              "eq",
+              "bool"
+            ],
+            "title": "Comparator",
+            "type": "string"
+          },
+          "threshold_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "threshold_config 键名；None=纯 bool/文本",
+            "title": "Threshold Ref"
+          },
+          "optional": {
+            "default": false,
+            "description": "可选点：缺失不记 pending（仅影响降级口径）",
+            "title": "Optional",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stage",
+          "text",
+          "metric"
+        ],
+        "title": "VerifyPoint",
+        "type": "object"
+      }
+    },
+    "description": "可证伪的市场结构判断。\n\nguess 格式硬性约束：``若{可观察条件}则{结构类型}延续，否则{备选结构}``。\nverify_points 是三段结构化验证点（竞价/开盘30/盘中），每点含 metric 白名单；\nfalsify_conditions 是可证伪条件。",
+    "properties": {
+      "guess": {
+        "description": "若{可观察条件}则{结构}延续，否则{备选结构}",
+        "maxLength": 300,
+        "title": "Guess",
+        "type": "string"
+      },
+      "date": {
+        "default": "",
+        "description": "判断日期 YYYY-MM-DD",
+        "title": "Date",
+        "type": "string"
+      },
+      "structure_confidence": {
+        "default": 0.0,
+        "description": "结构置信度（经 Area 3 校准器，样本不足时=原始值）",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "title": "Structure Confidence",
+        "type": "number"
+      },
+      "raw_structure_confidence": {
+        "default": 0.0,
+        "description": "结构置信度原始值（校准前）",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "title": "Raw Structure Confidence",
+        "type": "number"
+      },
+      "confidence_label": {
+        "default": "MEDIUM",
+        "description": "HIGH/MEDIUM/LOW",
+        "title": "Confidence Label",
+        "type": "string"
+      },
+      "confidence_detail": {
+        "default": "",
+        "description": "自然语言置信度详情",
+        "title": "Confidence Detail",
+        "type": "string"
+      },
+      "evidence": {
+        "additionalProperties": true,
+        "description": "证据：涨停/炸板/涨跌家数/集中度",
+        "title": "Evidence",
+        "type": "object"
+      },
+      "size_bias": {
+        "additionalProperties": true,
+        "description": "大小盘偏向",
+        "title": "Size Bias",
+        "type": "object"
+      },
+      "sector_flow": {
+        "additionalProperties": true,
+        "description": "板块资金流向（outflow/inflow/switch）",
+        "title": "Sector Flow",
+        "type": "object"
+      },
+      "structure_type": {
+        "anyOf": [
+          {
+            "enum": [
+              "trend_continuation",
+              "grouping",
+              "euphoria",
+              "reversal",
+              "speculation",
+              "chaos",
+              "range_bound",
+              "weak"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "title": "Structure Type"
+      },
+      "fallback_structure": {
+        "anyOf": [
+          {
+            "enum": [
+              "trend_continuation",
+              "grouping",
+              "euphoria",
+              "reversal",
+              "speculation",
+              "chaos",
+              "range_bound",
+              "weak"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ],
+        "title": "Fallback Structure"
+      },
+      "verify_points": {
+        "additionalProperties": {
+          "items": {
+            "$ref": "#/$defs/VerifyPoint"
+          },
+          "type": "array"
+        },
+        "description": "三段验证点：竞价/开盘30/盘中",
+        "title": "Verify Points",
+        "type": "object"
+      },
+      "falsify_conditions": {
+        "description": "可证伪条件（≥2条）",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 4,
+        "minItems": 2,
+        "title": "Falsify Conditions",
+        "type": "array"
+      },
+      "input_id": {
+        "description": "假设卡唯一标识，供 ScenarioPlan 引用",
+        "title": "Input Id",
+        "type": "string"
+      },
+      "reasoning_chain": {
+        "description": "LLM 推理链摘要（每步引用输入字段名），供证据抽屉展示",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Reasoning Chain",
+        "type": "array"
+      },
+      "timestamp": {
+        "format": "date-time",
+        "title": "Timestamp",
+        "type": "string"
+      }
+    },
+    "required": [
+      "guess",
+      "structure_type",
+      "fallback_structure",
+      "falsify_conditions"
+    ],
+    "title": "StructureHypothesis",
+    "type": "object"
+  }
+}

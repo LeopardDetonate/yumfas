@@ -1,0 +1,74 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+[project]
+name = "kagent"
+version = "0.1.0"
+description = "交易复盘与盘中验证 Agent 系统（plan v1.0）— Phase 0 工程基建"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    # 数据层：plan §2 技术选型，锁定锁版本仅学习用途
+    "opentdx==0.2.4",
+    # Agent 层：LangGraph 状态图 + Checkpoint
+    "langgraph>=0.2",
+    "langgraph-checkpoint-postgres",
+    # 调度：定时状态切换
+    "apscheduler>=3.10",
+    # 存储：PostgreSQL
+    "psycopg2-binary",
+    "asyncpg",
+    # 记忆：Redis Pub/Sub
+    # ⚠️ PyPI 上的包名是 ``redis``，**没有** ``redis-py``（那是 GitHub 仓库名）。
+    # 写成 redis-py 会让 ``pip install -e .`` 直接失败，新人第一步就卡住。
+    "redis>=5.0",
+    # 后端：API + SSE
+    "fastapi",
+    "uvicorn[standard]",
+    # Schema 校验
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    # LLM SDK（经 pi-ai HTTP 网关调用，见 llm/）
+    "httpx",
+    "python-dotenv",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "respx",
+    "vcrpy",
+    "freezegun",
+    "ruff",
+]
+
+[project.scripts]
+kagent-jobs = "kagent.jobs:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["kagent*"]
+
+# 区间表与阈值表是 ``kagent/scanner_core/config/`` 里的**包内数据**：
+# 少了它们，``kagent.ivchannel.clock`` 在 import 阶段就会炸（找不到 scanner.yaml）。
+# 所以必须显式声明为包数据，否则 wheel / editable 之外的安装方式会丢文件。
+[tool.setuptools.package-data]
+"kagent.scanner_core" = ["config/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "live: 需要实时 opentdx 或本地网关（CI 默认跳过）",
+    "integration: 需要 PostgreSQL/Redis（docker compose）",
+    "slow: 分钟级性能/影子运行/真实历史数据集回放（默认跳过，单独用 pytest -m slow 跑）",
+]
+# D11-27：把 slow 也排除在默认之外。真实数据集（5583 只 × 257 交易日）的用例
+# 单跑约 75 秒，混进日常回归会把「12 秒全绿」变成「90 秒」—— 
+# 慢用例应当按需运行，而不是拖慢每次提交。需要时：pytest -m slow
+addopts = "-m 'not live and not integration and not slow'"

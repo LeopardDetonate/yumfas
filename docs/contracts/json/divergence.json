@@ -1,0 +1,119 @@
+{
+  "DivergenceFlag": {
+    "description": "阈值/规则偏差标记。",
+    "properties": {
+      "target": {
+        "description": "目标：阈值名或规则 id，如 limit_up_threshold",
+        "title": "Target",
+        "type": "string"
+      },
+      "level": {
+        "default": "",
+        "description": "层级：sector / stock",
+        "title": "Level",
+        "type": "string"
+      },
+      "type": {
+        "default": "",
+        "description": "背离类型，如 price_up_flow_out",
+        "title": "Type",
+        "type": "string"
+      },
+      "evidence": {
+        "default": "",
+        "description": "观测证据叙述",
+        "title": "Evidence",
+        "type": "string"
+      },
+      "note": {
+        "default": "",
+        "description": "备注",
+        "maxLength": 300,
+        "title": "Note",
+        "type": "string"
+      },
+      "derived": {
+        "default": false,
+        "description": "是否派生标注",
+        "title": "Derived",
+        "type": "boolean"
+      },
+      "observed": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Observed"
+      },
+      "configured": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Configured"
+      },
+      "gap_pct": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Gap Pct"
+      },
+      "direction": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Direction"
+      },
+      "suggestion": {
+        "anyOf": [
+          {
+            "maxLength": 300,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Suggestion"
+      },
+      "confirmed": {
+        "default": false,
+        "title": "Confirmed",
+        "type": "boolean"
+      },
+      "timestamp": {
+        "format": "date-time",
+        "title": "Timestamp",
+        "type": "string"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "title": "DivergenceFlag",
+    "type": "object"
+  }
+}

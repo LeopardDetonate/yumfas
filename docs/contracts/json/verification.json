@@ -1,0 +1,560 @@
+{
+  "VerificationResult": {
+    "$defs": {
+      "ChartMark": {
+        "description": "图表标记（plan §7.1 ``ui_links.chart_marks``）。\n\nC6：验证段（open30 等）的 chart_marks 携带 stage/result/event_id，\n供 E 阶段核验面板回溯裁决。",
+        "properties": {
+          "time": {
+            "description": "时间 HH:MM",
+            "title": "Time",
+            "type": "string"
+          },
+          "type": {
+            "description": "标记类型，如 falsify / confirmed",
+            "title": "Type",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "验证阶段（auction/open30/intraday）",
+            "title": "Stage"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "裁决结果（confirmed/falsified/pending）",
+            "title": "Result"
+          },
+          "event_id": {
+            "default": "",
+            "description": "关联验证事件 id（供核验面板回溯）",
+            "title": "Event Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "type"
+        ],
+        "title": "ChartMark",
+        "type": "object"
+      },
+      "VerificationVerdict": {
+        "description": "单段验证裁决。\n\nconfirmed 数 ≥ 2 且无 falsified → confirmed；否则 falsified；否则 pending。\n（对应 plan §12.2 判定规则）",
+        "properties": {
+          "stage": {
+            "description": "auction | open30 | intraday",
+            "title": "Stage",
+            "type": "string"
+          },
+          "hypothesis_id": {
+            "description": "被验证的假设卡 id（H-YYYYMMDD）",
+            "title": "Hypothesis Id",
+            "type": "string"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "写者 Agent（AuctionAgent/Open30Agent/IntradaySentinel 白名单）",
+            "title": "Written By"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "取代本卡的新的假设卡 id；非空且徽章为 confirmed 时迁移 recompute",
+            "title": "Superseded By"
+          },
+          "structure_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Structure Type"
+          },
+          "confirmed": {
+            "default": 0,
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "falsified": {
+            "default": 0,
+            "title": "Falsified",
+            "type": "integer"
+          },
+          "pending": {
+            "default": 0,
+            "title": "Pending",
+            "type": "integer"
+          },
+          "result": {
+            "enum": [
+              "confirmed",
+              "falsified",
+              "pending"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "matched_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Points",
+            "type": "array"
+          },
+          "failed_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Points",
+            "type": "array"
+          },
+          "new_structure_hint": {
+            "anyOf": [
+              {
+                "enum": [
+                  "trend_continuation",
+                  "grouping",
+                  "euphoria",
+                  "reversal",
+                  "speculation",
+                  "chaos",
+                  "range_bound",
+                  "weak"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "证伪后的备选结构枚举（规则写；confirmed 时为 None）",
+            "title": "New Structure Hint"
+          },
+          "hint_text": {
+            "default": "",
+            "description": "LLM/降级说明文本（仅 Open30Agent 填）",
+            "title": "Hint Text",
+            "type": "string"
+          },
+          "suggested_action": {
+            "default": "",
+            "description": "动作建议（≤仓位数字，仅说明）",
+            "title": "Suggested Action",
+            "type": "string"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "event_id": {
+            "default": "",
+            "description": "本段验证事件 id（ids.next_event_id 生成，供图表核验）",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "chart_marks": {
+            "items": {
+              "$ref": "#/$defs/ChartMark"
+            },
+            "title": "Chart Marks",
+            "type": "array"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "hypothesis_id",
+          "result"
+        ],
+        "title": "VerificationVerdict",
+        "type": "object"
+      }
+    },
+    "description": "三段验证汇总：用于结论卡徽章与证伪回写。",
+    "properties": {
+      "structure_type": {
+        "title": "Structure Type",
+        "type": "string"
+      },
+      "auction": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/VerificationVerdict"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "open30": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/VerificationVerdict"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "intraday": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/VerificationVerdict"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "overall": {
+        "default": "pending",
+        "enum": [
+          "confirmed",
+          "falsified",
+          "pending"
+        ],
+        "title": "Overall",
+        "type": "string"
+      },
+      "falsified_writes_back": {
+        "description": "被证伪的假设卡，回写验证记录（仅验证 Agent 可写）",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Falsified Writes Back",
+        "type": "array"
+      },
+      "timestamp": {
+        "format": "date-time",
+        "title": "Timestamp",
+        "type": "string"
+      }
+    },
+    "required": [
+      "structure_type"
+    ],
+    "title": "VerificationResult",
+    "type": "object"
+  },
+  "VerificationVerdict": {
+    "$defs": {
+      "ChartMark": {
+        "description": "图表标记（plan §7.1 ``ui_links.chart_marks``）。\n\nC6：验证段（open30 等）的 chart_marks 携带 stage/result/event_id，\n供 E 阶段核验面板回溯裁决。",
+        "properties": {
+          "time": {
+            "description": "时间 HH:MM",
+            "title": "Time",
+            "type": "string"
+          },
+          "type": {
+            "description": "标记类型，如 falsify / confirmed",
+            "title": "Type",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "验证阶段（auction/open30/intraday）",
+            "title": "Stage"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "裁决结果（confirmed/falsified/pending）",
+            "title": "Result"
+          },
+          "event_id": {
+            "default": "",
+            "description": "关联验证事件 id（供核验面板回溯）",
+            "title": "Event Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "type"
+        ],
+        "title": "ChartMark",
+        "type": "object"
+      }
+    },
+    "description": "单段验证裁决。\n\nconfirmed 数 ≥ 2 且无 falsified → confirmed；否则 falsified；否则 pending。\n（对应 plan §12.2 判定规则）",
+    "properties": {
+      "stage": {
+        "description": "auction | open30 | intraday",
+        "title": "Stage",
+        "type": "string"
+      },
+      "hypothesis_id": {
+        "description": "被验证的假设卡 id（H-YYYYMMDD）",
+        "title": "Hypothesis Id",
+        "type": "string"
+      },
+      "written_by": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "写者 Agent（AuctionAgent/Open30Agent/IntradaySentinel 白名单）",
+        "title": "Written By"
+      },
+      "superseded_by": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "取代本卡的新的假设卡 id；非空且徽章为 confirmed 时迁移 recompute",
+        "title": "Superseded By"
+      },
+      "structure_type": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Structure Type"
+      },
+      "confirmed": {
+        "default": 0,
+        "title": "Confirmed",
+        "type": "integer"
+      },
+      "falsified": {
+        "default": 0,
+        "title": "Falsified",
+        "type": "integer"
+      },
+      "pending": {
+        "default": 0,
+        "title": "Pending",
+        "type": "integer"
+      },
+      "result": {
+        "enum": [
+          "confirmed",
+          "falsified",
+          "pending"
+        ],
+        "title": "Result",
+        "type": "string"
+      },
+      "matched_points": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Matched Points",
+        "type": "array"
+      },
+      "failed_points": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Failed Points",
+        "type": "array"
+      },
+      "new_structure_hint": {
+        "anyOf": [
+          {
+            "enum": [
+              "trend_continuation",
+              "grouping",
+              "euphoria",
+              "reversal",
+              "speculation",
+              "chaos",
+              "range_bound",
+              "weak"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "证伪后的备选结构枚举（规则写；confirmed 时为 None）",
+        "title": "New Structure Hint"
+      },
+      "hint_text": {
+        "default": "",
+        "description": "LLM/降级说明文本（仅 Open30Agent 填）",
+        "title": "Hint Text",
+        "type": "string"
+      },
+      "suggested_action": {
+        "default": "",
+        "description": "动作建议（≤仓位数字，仅说明）",
+        "title": "Suggested Action",
+        "type": "string"
+      },
+      "evidence_refs": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Evidence Refs",
+        "type": "array"
+      },
+      "event_id": {
+        "default": "",
+        "description": "本段验证事件 id（ids.next_event_id 生成，供图表核验）",
+        "title": "Event Id",
+        "type": "string"
+      },
+      "chart_marks": {
+        "items": {
+          "$ref": "#/$defs/ChartMark"
+        },
+        "title": "Chart Marks",
+        "type": "array"
+      },
+      "timestamp": {
+        "format": "date-time",
+        "title": "Timestamp",
+        "type": "string"
+      }
+    },
+    "required": [
+      "stage",
+      "hypothesis_id",
+      "result"
+    ],
+    "title": "VerificationVerdict",
+    "type": "object"
+  },
+  "VerifyPoint": {
+    "description": "结构化验证点（plan 附录 B / C5）。\n\n验证 Agent 遍历 ``hypothesis.verify_points.{stage}``，每点按 ``metric``\n从对应阶段数据取值，用 ``comparator`` + ``threshold_ref`` 判定命中 / 未命中。\n``metric`` 必须在 :data:`VERIFICATION_METRICS` 白名单内。",
+    "properties": {
+      "stage": {
+        "enum": [
+          "auction",
+          "open30",
+          "intraday"
+        ],
+        "title": "Stage",
+        "type": "string"
+      },
+      "text": {
+        "description": "展示文案（如“龙头高开≥2%且有量”）",
+        "title": "Text",
+        "type": "string"
+      },
+      "metric": {
+        "description": "白名单指标名（见 VERIFICATION_METRICS）",
+        "title": "Metric",
+        "type": "string"
+      },
+      "comparator": {
+        "default": "ge",
+        "enum": [
+          "ge",
+          "le",
+          "eq",
+          "bool"
+        ],
+        "title": "Comparator",
+        "type": "string"
+      },
+      "threshold_ref": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "threshold_config 键名；None=纯 bool/文本",
+        "title": "Threshold Ref"
+      },
+      "optional": {
+        "default": false,
+        "description": "可选点：缺失不记 pending（仅影响降级口径）",
+        "title": "Optional",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "stage",
+      "text",
+      "metric"
+    ],
+    "title": "VerifyPoint",
+    "type": "object"
+  }
+}
